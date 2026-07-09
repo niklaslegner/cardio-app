@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101828" />
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Cardio App" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+
+  <title>Cardio App</title>
+</head>
+
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>Cardio App</h1>
+      </div>
+      <div id="dueBadge" class="due-badge hidden">0 fällig</div>
+    </header>
+
+    <main>
+      <!-- HOME -->
+      <section id="homeView" class="view active">
+        <section class="card hero">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Neu</p>
+              <h2 id="activityFormTitle">Aktivität erfassen</h2>
+            </div>
+          </div>
+
+          <form id="activityForm" class="form-grid">
+            <label>
+              Sportart
+              <select id="activitySport">
+                <option value="roadbike">Rennrad</option>
+                <option value="hiking">Wandern</option>
+                <option value="skitour">Skitour</option>
+                <option value="running">Laufen</option>
+                <option value="commute">Pendeln</option>
+              </select>
+            </label>
+
+            <label>
+              Datum
+              <input id="activityDate" type="date" />
+            </label>
+
+            <label id="kmWrap">
+              Strecke in KM
+              <input id="activityKm" type="number" min="0" step="1" inputmode="numeric" placeholder="z. B. 42" />
+            </label>
+
+            <label id="elevationWrap">
+              Höhenmeter
+              <input id="activityElevation" type="number" min="0" step="1" inputmode="numeric" placeholder="z. B. 850" />
+            </label>
+
+            <label id="paceWrap" class="hidden">
+              Pace
+              <input id="activityPace" type="text" placeholder="mm:ss" />
+            </label>
+
+            <div id="commuteInfo" class="info hidden"></div>
+
+            <div class="form-actions">
+              <button id="saveActivityBtn" class="primary-btn" type="submit">Aktivität speichern</button>
+              <button id="cancelEditBtn" class="secondary-btn hidden" type="button">Abbrechen</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Wartung</p>
+              <h2>Verschleißteile</h2>
+            </div>
+          </div>
+          <div id="maintenanceList" class="stack"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Verlauf</p>
+              <h2>Aktivitäten & Resets</h2>
+            </div>
+          </div>
+          <div id="activityList" class="stack"></div>
+        </section>
+      </section>
+
+      <!-- KPI -->
+      <section id="kpiView" class="view">
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Analyse</p>
+              <h2>KPIs</h2>
+            </div>
+          </div>
+
+          <div class="segments">
+            <button class="range-btn active" data-range="6" type="button">6 Monate</button>
+            <button class="range-btn" data-range="12" type="button">12 Monate</button>
+            <button class="range-btn" data-range="all" type="button">All Time</button>
+          </div>
+        </section>
+
+        <div id="kpiContainer" class="stack"></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="settingsView" class="view">
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Settings</p>
+              <h2>Pendeln</h2>
+            </div>
+          </div>
+
+          <label>
+            Standard-Pendelstrecke zur Arbeit in KM
+            <input id="commuteDistance" type="number" min="0" step="1" inputmode="numeric" />
+          </label>
+
+          <button id="saveSettingsBtn" class="primary-btn mt" type="button">Settings speichern</button>
+        </section>
+
+        <section class="card hero">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Ersatzteil</p>
+              <h2 id="partFormTitle">Ersatzteil anlegen</h2>
+            </div>
+          </div>
+
+          <form id="partForm" class="form-grid">
+            <label>
+              Name
+              <input id="partName" type="text" placeholder="z. B. Kette" />
+            </label>
+
+            <label>
+              Sportart
+              <select id="partSport">
+                <option value="roadbike">Rennrad</option>
+                <option value="hiking">Wandern</option>
+                <option value="skitour">Skitour</option>
+                <option value="running">Laufen</option>
+                <option value="commute">Pendeln</option>
+              </select>
+            </label>
+
+            <label>
+              Tracking
+              <select id="partTracking">
+                <option value="km">KM</option>
+                <option value="sessions">Einheiten</option>
+              </select>
+            </label>
+
+            <label>
+              Intervall
+              <input id="partInterval" type="number" min="0" step="1" inputmode="numeric" placeholder="z. B. 3000" />
+            </label>
+
+            <label>
+              Startwert
+              <input id="partStartValue" type="number" min="0" step="1" inputmode="numeric" value="0" />
+            </label>
+
+            <label>
+              Seit Datum
+              <input id="partResetDate" type="date" />
+            </label>
+
+            <div class="form-actions">
+              <button id="savePartBtn" class="primary-btn" type="submit">Ersatzteil speichern</button>
+              <button id="cancelPartEditBtn" class="secondary-btn hidden" type="button">Bearbeitung abbrechen</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Settings</p>
+              <h2>Angelegte Ersatzteile</h2>
+            </div>
+          </div>
+
+          <div id="partsList" class="stack"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <div>
+              <p class="eyebrow">Backup</p>
+              <h2>Daten sichern</h2>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button id="exportBtn" class="secondary-btn" type="button">Backup exportieren</button>
+            <label class="import-btn">
+              Backup importieren
+              <input id="importInput" type="file" accept="application/json" />
+            </label>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="tab-btn active" data-view="homeView" type="button">Home</button>
+      <button class="tab-btn" data-view="kpiView" type="button">KPI</button>
+      <button class="tab-btn" data-view="settingsView" type="button">Settings</button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+  
+  <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js");
+  }
+  </script>
+
+</body>
+</html>
