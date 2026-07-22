@@ -45,6 +45,8 @@
   let activeRange = "6";
   let editingActivityId = null;
   let editingPartId = null;
+  let draggedSportKey = null;
+  let draggedPartId = null;
 
   const el = {};
 
@@ -136,6 +138,11 @@
 
       resetMaintenancePart(resetButton.dataset.resetPart);
     });
+
+    el.maintenanceList.addEventListener("dragstart", handleMaintenanceDragStart);
+    el.maintenanceList.addEventListener("dragover", handleMaintenanceDragOver);
+    el.maintenanceList.addEventListener("drop", handleMaintenanceDrop);
+    el.maintenanceList.addEventListener("dragend", handleMaintenanceDragEnd);
 
     el.activityList.addEventListener("click", function (event) {
       const editButton = event.target.closest("[data-edit-activity]");
@@ -321,6 +328,11 @@
         })
       : null;
 
+    const resetAt =
+      existingPart && existingPart.resetDate === resetDate
+        ? existingPart.resetAt
+        : null;
+
     const part = {
       id: editingPartId || createId(),
       name: name,
@@ -329,7 +341,7 @@
       interval: interval,
       startValue: startValue,
       resetDate: resetDate,
-      resetAt: existingPart ? existingPart.resetAt : null
+      resetAt: resetAt
     };
 
     if (editingPartId) {
@@ -339,6 +351,8 @@
     } else {
       state.settings.maintenanceParts.push(part);
     }
+
+    ensureSportOrderIncludes(sport);
 
     saveState();
     resetPartForm();
@@ -395,9 +409,7 @@
 
     if (!part) return;
 
-    const confirmed = confirm(
-      'Ersatzteil "' + part.name + '" wirklich löschen?'
-    );
+    const confirmed = confirm('Ersatzteil "' + part.name + '" wirklich löschen?');
 
     if (!confirmed) return;
 
@@ -521,26 +533,32 @@
       return;
     }
 
-    const grouped = {};
+    const groups = groupPartsBySport(parts);
+    const orderedSports = getOrderedSportsWithParts(groups);
 
-    parts.forEach(function (part) {
-      if (!grouped[part.sport]) grouped[part.sport] = [];
-      grouped[part.sport].push(part);
-    });
-
-    el.maintenanceList.innerHTML = Object.keys(grouped)
+    el.maintenanceList.innerHTML = orderedSports
       .map(function (sportKey) {
         const sport = SPORTS[sportKey];
+        const sportParts = groups[sportKey] || [];
 
         return (
+          '<div class="maintenance-sport-group" draggable="true" data-sport-group="' +
+          sportKey +
+          '">' +
+          '<div class="maintenance-sport-header">' +
           "<div>" +
-          "<h3>" +
+          "<strong>" +
           sport.emoji +
           " " +
           sport.label +
-          "</h3>" +
-          '<div class="stack">' +
-          grouped[sportKey].map(renderMaintenancePart).join("") +
+          "</strong>" +
+          "</div>" +
+          '<div class="drag-handle">↕</div>' +
+          "</div>" +
+          '<div class="stack maintenance-parts-dropzone" data-drop-sport="' +
+          sportKey +
+          '">' +
+          sportParts.map(renderMaintenancePart).join("") +
           "</div>" +
           "</div>"
         );
@@ -555,7 +573,11 @@
 
     if (interval <= 0) {
       return (
-        '<div class="part-row">' +
+        '<div class="part-row" draggable="true" data-part-id="' +
+        part.id +
+        '" data-part-sport="' +
+        part.sport +
+        '">' +
         '<div class="part-header">' +
         "<div><strong>" +
         escapeHtml(part.name) +
@@ -564,6 +586,7 @@
         part.id +
         '">auf 0</button>' +
         "</div>" +
+        '<div class="drag-hint">Zum Sortieren halten und ziehen</div>' +
         "</div>"
       );
     }
@@ -574,6 +597,10 @@
     return (
       '<div class="part-row ' +
       statusClass +
+      '" draggable="true" data-part-id="' +
+      part.id +
+      '" data-part-sport="' +
+      part.sport +
       '">' +
       '<div class="part-header">' +
       "<div><strong>" +
@@ -596,6 +623,7 @@
       Math.min(percent, 100) +
       '%"></div>' +
       "</div>" +
+      '<div class="drag-hint">Zum Sortieren halten und ziehen</div>' +
       "</div>"
     );
   }
@@ -608,45 +636,73 @@
       return;
     }
 
-    el.partsList.innerHTML = parts
-      .map(function (part) {
-        const sport = SPORTS[part.sport];
-        const unit = part.tracking === "sessions" ? "Einheiten" : "km";
+    const groups = groupPartsBySport(parts);
+    const orderedSports = getOrderedSportsWithParts(groups);
+
+    el.partsList.innerHTML = orderedSports
+      .map(function (sportKey) {
+        const sport = SPORTS[sportKey];
+        const sportParts = groups[sportKey] || [];
 
         return (
-          '<div class="part-list-row">' +
-          '<div class="part-list-top">' +
-          '<div class="part-list-main">' +
+          '<div class="settings-sport-group">' +
+          '<div class="settings-sport-header">' +
           "<strong>" +
-          escapeHtml(part.name) +
-          "</strong>" +
-          "<span>" +
           sport.emoji +
           " " +
           sport.label +
-          " · " +
-          part.interval +
-          " " +
-          unit +
-          " · Start " +
-          Number(part.startValue || 0) +
-          " · seit " +
-          formatDate(part.resetDate) +
+          "</strong>" +
+          "<span>" +
+          sportParts.length +
+          " Ersatzteil" +
+          (sportParts.length === 1 ? "" : "e") +
           "</span>" +
           "</div>" +
-          "</div>" +
-          '<div class="part-list-actions">' +
-          '<button class="small-btn" type="button" data-edit-part="' +
-          part.id +
-          '">Bearbeiten</button>' +
-          '<button class="danger-btn" type="button" data-delete-part="' +
-          part.id +
-          '">Löschen</button>' +
+          '<div class="stack">' +
+          sportParts.map(renderPartListRow).join("") +
           "</div>" +
           "</div>"
         );
       })
       .join("");
+  }
+
+  function renderPartListRow(part) {
+    const sport = SPORTS[part.sport];
+    const unit = part.tracking === "sessions" ? "Einheiten" : "km";
+
+    return (
+      '<div class="part-list-row">' +
+      '<div class="part-list-top">' +
+      '<div class="part-list-main">' +
+      "<strong>" +
+      escapeHtml(part.name) +
+      "</strong>" +
+      "<span>" +
+      sport.emoji +
+      " " +
+      sport.label +
+      " · " +
+      part.interval +
+      " " +
+      unit +
+      " · Start " +
+      Number(part.startValue || 0) +
+      " · seit " +
+      formatDate(part.resetDate) +
+      "</span>" +
+      "</div>" +
+      "</div>" +
+      '<div class="part-list-actions">' +
+      '<button class="small-btn" type="button" data-edit-part="' +
+      part.id +
+      '">Bearbeiten</button>' +
+      '<button class="danger-btn" type="button" data-delete-part="' +
+      part.id +
+      '">Löschen</button>' +
+      "</div>" +
+      "</div>"
+    );
   }
 
   function calculatePartUsage(part) {
@@ -660,7 +716,7 @@
         return new Date(activity.createdAt).getTime() > new Date(resetAt).getTime();
       }
 
-      return activity.date > resetDate;
+      return activity.date >= resetDate;
     });
 
     const base = Number(part.startValue || 0);
@@ -771,7 +827,7 @@
       '">' +
       sport.emoji +
       "</div>" +
-      "<div><p class='eyebrow'>KPI</p><h2>" +
+      "<div><p class='eyebrow'>" +
       sport.label +
       "</h2></div>" +
       "</div>" +
@@ -1061,7 +1117,6 @@
       .map(function (point, index) {
         const rawValue = point.row[key] || 0;
         const displayValue = formatter(rawValue);
-        const plainValue = plainChartValue(rawValue, key);
         const displayMonth = formatMonthShort(point.row.month);
 
         return (
@@ -1085,8 +1140,6 @@
           displayMonth +
           '" data-value="' +
           escapeHtml(displayValue) +
-          '" data-plain="' +
-          escapeHtml(plainValue) +
           '" />' +
           "</g>"
         );
@@ -1188,6 +1241,270 @@
       tooltip.classList.add("hidden");
     });
   }
+
+  function handleMaintenanceDragStart(event) {
+    const partElement = event.target.closest("[data-part-id]");
+    const sportElement = event.target.closest("[data-sport-group]");
+
+    draggedPartId = null;
+    draggedSportKey = null;
+
+    if (partElement) {
+      draggedPartId = partElement.dataset.partId;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", "part:" + draggedPartId);
+      partElement.classList.add("dragging");
+      return;
+    }
+
+    if (sportElement) {
+      draggedSportKey = sportElement.dataset.sportGroup;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", "sport:" + draggedSportKey);
+      sportElement.classList.add("dragging");
+    }
+  }
+
+  function handleMaintenanceDragOver(event) {
+    const targetPart = event.target.closest("[data-part-id]");
+    const targetSport = event.target.closest("[data-sport-group]");
+    const dropZone = event.target.closest("[data-drop-sport]");
+
+    if (draggedPartId && (targetPart || dropZone)) {
+      event.preventDefault();
+    }
+
+    if (draggedSportKey && targetSport) {
+      event.preventDefault();
+    }
+  }
+
+  function handleMaintenanceDrop(event) {
+    event.preventDefault();
+
+    if (draggedSportKey) {
+      const targetSportElement = event.target.closest("[data-sport-group]");
+      if (!targetSportElement) return;
+
+      const targetSportKey = targetSportElement.dataset.sportGroup;
+
+      reorderSportGroups(draggedSportKey, targetSportKey);
+      clearDragState();
+      return;
+    }
+
+    if (draggedPartId) {
+      const targetPartElement = event.target.closest("[data-part-id]");
+      const targetDropZone = event.target.closest("[data-drop-sport]");
+
+      const draggedPart = state.settings.maintenanceParts.find(function (part) {
+        return part.id === draggedPartId;
+      });
+
+      if (!draggedPart) return;
+
+      if (targetPartElement) {
+        const targetPartId = targetPartElement.dataset.partId;
+
+        const targetPart = state.settings.maintenanceParts.find(function (part) {
+          return part.id === targetPartId;
+        });
+
+        if (!targetPart) return;
+
+        if (draggedPart.sport !== targetPart.sport) {
+          clearDragState();
+          return;
+        }
+
+        reorderPartsWithinSport(draggedPartId, targetPartId, draggedPart.sport);
+        clearDragState();
+        return;
+      }
+
+      if (targetDropZone) {
+        const targetSportKey = targetDropZone.dataset.dropSport;
+
+        if (draggedPart.sport !== targetSportKey) {
+          clearDragState();
+          return;
+        }
+
+        movePartToEndOfSport(draggedPartId, targetSportKey);
+        clearDragState();
+      }
+    }
+  }
+
+  function handleMaintenanceDragEnd() {
+    clearDragState();
+  }
+
+  function clearDragState() {
+    draggedSportKey = null;
+    draggedPartId = null;
+
+    document.querySelectorAll(".dragging").forEach(function (element) {
+      element.classList.remove("dragging");
+    });
+  }
+
+  function reorderSportGroups(sourceSportKey, targetSportKey) {
+    if (sourceSportKey === targetSportKey) return;
+
+    const order = state.settings.sportOrder || Object.keys(SPORTS);
+
+    const cleanedOrder = order.filter(function (sportKey) {
+      return Boolean(SPORTS[sportKey]);
+    });
+
+    ensureSportOrderIncludes(sourceSportKey);
+    ensureSportOrderIncludes(targetSportKey);
+
+    const sourceIndex = cleanedOrder.indexOf(sourceSportKey);
+    const targetIndex = cleanedOrder.indexOf(targetSportKey);
+
+    if (sourceIndex === -1 || targetIndex === -1) return;
+
+    cleanedOrder.splice(sourceIndex, 1);
+    cleanedOrder.splice(targetIndex, 0, sourceSportKey);
+
+    state.settings.sportOrder = cleanedOrder;
+
+    saveState();
+    renderAll();
+  }
+
+  function reorderPartsWithinSport(sourcePartId, targetPartId, sportKey) {
+    if (sourcePartId === targetPartId) return;
+
+    const sportParts = state.settings.maintenanceParts.filter(function (part) {
+      return part.sport === sportKey;
+    });
+
+    const otherParts = state.settings.maintenanceParts.filter(function (part) {
+      return part.sport !== sportKey;
+    });
+
+    const sourceIndex = sportParts.findIndex(function (part) {
+      return part.id === sourcePartId;
+    });
+
+    const targetIndex = sportParts.findIndex(function (part) {
+      return part.id === targetPartId;
+    });
+
+    if (sourceIndex === -1 || targetIndex === -1) return;
+
+    const moved = sportParts.splice(sourceIndex, 1)[0];
+    sportParts.splice(targetIndex, 0, moved);
+
+    state.settings.maintenanceParts = rebuildPartsBySportOrder(otherParts, sportParts, sportKey);
+
+    saveState();
+    renderAll();
+  }
+
+  function movePartToEndOfSport(sourcePartId, sportKey) {
+    const sportParts = state.settings.maintenanceParts.filter(function (part) {
+      return part.sport === sportKey;
+    });
+
+    const otherParts = state.settings.maintenanceParts.filter(function (part) {
+      return part.sport !== sportKey;
+    });
+
+    const sourceIndex = sportParts.findIndex(function (part) {
+      return part.id === sourcePartId;
+    });
+
+    if (sourceIndex === -1) return;
+
+    const moved = sportParts.splice(sourceIndex, 1)[0];
+    sportParts.push(moved);
+
+    state.settings.maintenanceParts = rebuildPartsBySportOrder(otherParts, sportParts, sportKey);
+
+    saveState();
+    renderAll();
+  }
+
+  function rebuildPartsBySportOrder(otherParts, changedSportParts, changedSportKey) {
+    const result = [];
+    const order = state.settings.sportOrder || Object.keys(SPORTS);
+
+    order.forEach(function (sportKey) {
+      if (sportKey === changedSportKey) {
+        changedSportParts.forEach(function (part) {
+          result.push(part);
+        });
+      } else {
+        otherParts
+          .filter(function (part) {
+            return part.sport === sportKey;
+          })
+          .forEach(function (part) {
+            result.push(part);
+          });
+      }
+    });
+
+    otherParts
+      .filter(function (part) {
+        return !order.includes(part.sport);
+      })
+      .forEach(function (part) {
+        result.push(part);
+      });
+
+    return result;
+  }
+
+  function groupPartsBySport(parts) {
+    const groups = {};
+
+    parts.forEach(function (part) {
+      if (!groups[part.sport]) groups[part.sport] = [];
+      groups[part.sport].push(part);
+    });
+
+    return groups;
+  }
+
+  function getOrderedSportsWithParts(groups) {
+    const defaultOrder = Object.keys(SPORTS);
+
+    if (!state.settings.sportOrder || !Array.isArray(state.settings.sportOrder)) {
+      state.settings.sportOrder = defaultOrder;
+    }
+
+    const existingOrder = state.settings.sportOrder.filter(function (sportKey) {
+      return Boolean(SPORTS[sportKey]);
+    });
+
+    const missingSports = defaultOrder.filter(function (sportKey) {
+      return !existingOrder.includes(sportKey);
+    });
+
+    const fullOrder = existingOrder.concat(missingSports);
+
+    state.settings.sportOrder = fullOrder;
+
+    return fullOrder.filter(function (sportKey) {
+      return groups[sportKey] && groups[sportKey].length > 0;
+    });
+  }
+
+  function ensureSportOrderIncludes(sportKey) {
+    if (!state.settings.sportOrder || !Array.isArray(state.settings.sportOrder)) {
+      state.settings.sportOrder = Object.keys(SPORTS);
+    }
+
+    if (!state.settings.sportOrder.includes(sportKey)) {
+      state.settings.sportOrder.push(sportKey);
+    }
+  }
+
   function updateDueBadge() {
     const dueCount = state.settings.maintenanceParts.filter(function (part) {
       const interval = Number(part.interval || 0);
@@ -1252,6 +1569,19 @@
   }
 
   function normalizeImportedState(imported) {
+    const defaultSportOrder = Object.keys(SPORTS);
+    const importedOrder = Array.isArray(imported.settings?.sportOrder)
+      ? imported.settings.sportOrder
+      : defaultSportOrder;
+
+    const cleanedOrder = importedOrder.filter(function (key) {
+      return Boolean(SPORTS[key]);
+    });
+
+    const missingSports = defaultSportOrder.filter(function (key) {
+      return !cleanedOrder.includes(key);
+    });
+
     return {
       activities: Array.isArray(imported.activities)
         ? imported.activities.map(function (activity) {
@@ -1264,6 +1594,7 @@
       resets: Array.isArray(imported.resets) ? imported.resets : [],
       settings: {
         commuteDistanceKm: Number(imported.settings?.commuteDistanceKm ?? 15),
+        sportOrder: cleanedOrder.concat(missingSports),
         maintenanceParts: Array.isArray(imported.settings?.maintenanceParts)
           ? imported.settings.maintenanceParts.map(function (part) {
               return {
@@ -1282,6 +1613,7 @@
       resets: [],
       settings: {
         commuteDistanceKm: 15,
+        sportOrder: Object.keys(SPORTS),
         maintenanceParts: []
       }
     };
@@ -1350,12 +1682,6 @@
     if (key === "avgPaceSeconds") return secondsToPace(value);
 
     if (value >= 1000) return Math.round(value / 1000) + "k";
-
-    return String(Math.round(value));
-  }
-
-  function plainChartValue(value, key) {
-    if (key === "avgPaceSeconds") return secondsToPace(value);
 
     return String(Math.round(value));
   }

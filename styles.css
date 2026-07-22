@@ -2,7 +2,7 @@
   --bg: #f7f8fb;
   --card: #ffffff;
   --text: #101828;
-  --muted: #667085;
+  --muted: #575757;
   --line: #eaecf0;
   --ok: #22c55e;
   --warn: #f59e0b;
@@ -87,7 +87,7 @@ h3 {
 }
 
 .eyebrow {
-  color: var(--muted);
+  color: var(--text);
   font-size: 11px;
   font-weight: 900;
   text-transform: uppercase;
@@ -392,6 +392,64 @@ select:focus {
   gap: 8px;
 }
 
+.maintenance-sport-group,
+.settings-sport-group {
+  background: #b5b9bb;
+  border: 1px solid #eef2f7;
+  border-radius: 18px;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.maintenance-sport-header,
+.settings-sport-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.maintenance-sport-header strong,
+.settings-sport-header strong {
+  font-size: 14px;
+}
+
+.maintenance-sport-header span,
+.settings-sport-header span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.drag-handle {
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 900;
+}
+
+.drag-hint {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.dragging {
+  opacity: 0.45;
+}
+
+.maintenance-parts-dropzone {
+  min-height: 16px;
+}
+
 .segments {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -485,6 +543,11 @@ select:focus {
   color: var(--muted);
 }
 
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+}
+
 .chart-svg {
   width: 100%;
   height: auto;
@@ -500,6 +563,43 @@ select:focus {
   fill: #101828;
   font-size: 11px;
   font-weight: 900;
+}
+
+.chart-hit-area {
+  cursor: pointer;
+}
+
+.chart-point {
+  pointer-events: none;
+}
+
+.chart-tooltip {
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-width: 58px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #101828;
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(16, 24, 40, 0.22);
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.chart-tooltip-month {
+  display: block;
+  font-size: 10px;
+  color: #d0d5dd;
+  line-height: 1.1;
+}
+
+.chart-tooltip-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.1;
 }
 
 .empty {
@@ -568,46 +668,4 @@ select:focus {
   .form-grid {
     grid-template-columns: 1fr;
   }
-}
-
-.chart-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-.chart-hit-area {
-  cursor: pointer;
-}
-
-.chart-point {
-  pointer-events: none;
-}
-
-.chart-tooltip {
-  position: absolute;
-  transform: translateX(-50%);
-  z-index: 5;
-  min-width: 58px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: #101828;
-  color: #fff;
-  box-shadow: 0 10px 24px rgba(16, 24, 40, 0.22);
-  text-align: center;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.chart-tooltip-month {
-  display: block;
-  font-size: 10px;
-  color: #d0d5dd;
-  line-height: 1.1;
-}
-
-.chart-tooltip-value {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.1;
 }
