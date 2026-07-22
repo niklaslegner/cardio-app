@@ -1,6 +1,6 @@
 // sw.js
 
-const CACHE_NAME = "cardio-app-v1";
+const CACHE_NAME = "cardio-app-v2";
 
 const FILES_TO_CACHE = [
   "./",
